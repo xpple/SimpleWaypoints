@@ -5,8 +5,10 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.xpple.simplewaypoints.SimpleWaypoints;
 import dev.xpple.simplewaypoints.api.Waypoint;
 import dev.xpple.simplewaypoints.config.Configs;
-import dev.xpple.simplewaypoints.render.NoDepthLayer;
+import dev.xpple.simplewaypoints.render.WaypointBoxFeatureRenderer;
+import net.fabricmc.fabric.api.client.rendering.v1.FeatureRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
+import net.fabricmc.fabric.api.client.rendering.v1.SubmitRenderPhases;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
@@ -22,11 +24,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.SubmitNodeCollection;
-import net.minecraft.client.renderer.feature.ShapeOutlineFeatureRenderer;
 import net.minecraft.client.renderer.feature.TextFeatureRenderer;
-import net.minecraft.client.renderer.feature.submit.SubmitNode;
-import net.minecraft.client.renderer.feature.submit.TranslucentSubmit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
@@ -36,7 +34,6 @@ import net.minecraft.util.CommonColors;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.Shapes;
 import org.joml.Matrix4f;
 import org.joml.Vector2d;
 
@@ -54,6 +51,7 @@ public final class WaypointRenderingHelper {
     private static final Identifier HUD_LAYER_ID = Identifier.fromNamespaceAndPath(SimpleWaypoints.MOD_ID, "waypoints");
 
     public static void registerEvents() {
+        FeatureRendererRegistry.register(WaypointBoxFeatureRenderer.TYPE, WaypointBoxFeatureRenderer::new);
         HudElementRegistry.addLast(HUD_LAYER_ID, WaypointHudLayer.INSTANCE);
         LevelExtractionEvents.END_EXTRACTION.register(WaypointRenderingHelper::extractWaypointBoxes);
         LevelRenderEvents.COLLECT_SUBMITS.register(WaypointRenderingHelper::renderWaypointBoxes);
@@ -238,12 +236,10 @@ public final class WaypointRenderingHelper {
             if (waypoint.renderLineBox) {
                 poseStack.pushPose();
                 poseStack.translate(waypoint.relPosition().x, waypoint.relPosition().y, waypoint.relPosition().z);
-                submitAfterTerrain(
-                    context,
-                    new ShapeOutlineFeatureRenderer.Submit(
+                context.submitNodeCollector().submitCustom(
+                    SubmitRenderPhases.SEE_THROUGH_NAME_TAGS,
+                    new WaypointBoxFeatureRenderer.Submit(
                         poseStack.last().copy(),
-                        Shapes.block(),
-                        NoDepthLayer.LINES_NO_DEPTH_LAYER,
                         ARGB.opaque(waypoint.color()),
                         2
                     )
@@ -260,8 +256,8 @@ public final class WaypointRenderingHelper {
                 Font font = Minecraft.getInstance().font;
                 int width = font.width(waypoint.name()) / 2;
                 int backgroundColour = (int) (Minecraft.getInstance().options.getBackgroundOpacity(0.25f) * 255.0f) << 24;
-                submitSeeThrough(
-                    context,
+                context.submitNodeCollector().submitCustom(
+                    SubmitRenderPhases.SEE_THROUGH_NAME_TAGS,
                     new TextFeatureRenderer.Submit(
                         new Matrix4f(poseStack.last().pose()),
                         Font.DisplayMode.SEE_THROUGH,
@@ -279,20 +275,6 @@ public final class WaypointRenderingHelper {
                 );
                 poseStack.popPose();
             }
-        }
-    }
-
-    private static void submitSeeThrough(LevelSubmitContext context, TranslucentSubmit submit) {
-        // should always be true, but this is safer
-        if (context.submitNodeCollector().order(0) instanceof SubmitNodeCollection submitNodeCollection) {
-            submitNodeCollection.seeThrough.submit(submit);
-        }
-    }
-
-    private static void submitAfterTerrain(LevelSubmitContext context, SubmitNode submit) {
-        // should always be true, but this is safer
-        if (context.submitNodeCollector().order(0) instanceof SubmitNodeCollection submitNodeCollection) {
-            submitNodeCollection.afterTerrain.submit(submit);
         }
     }
 
