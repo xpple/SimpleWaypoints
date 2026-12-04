@@ -14,7 +14,7 @@ import java.util.concurrent.CompletableFuture;
 public class WaypointColorArgument implements ArgumentType<WaypointColor> {
 
     // delegate is stateless, so okay to share
-    private static final HexColorArgument delegate = HexColorArgument.hexColor();
+    private static final ArgumentType<Integer> delegate = HexColorArgument.hexColor();
 
     private WaypointColorArgument() {
     }

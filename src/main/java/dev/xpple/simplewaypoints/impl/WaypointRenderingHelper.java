@@ -7,11 +7,12 @@ import dev.xpple.simplewaypoints.api.Waypoint;
 import dev.xpple.simplewaypoints.config.Configs;
 import dev.xpple.simplewaypoints.render.NoDepthLayer;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -53,12 +54,27 @@ public final class WaypointRenderingHelper {
     private static final Identifier HUD_LAYER_ID = Identifier.fromNamespaceAndPath(SimpleWaypoints.MOD_ID, "waypoints");
 
     public static void registerEvents() {
-        HudElementRegistry.addLast(HUD_LAYER_ID, WaypointRenderingHelper::renderWaypointMarkers);
+        HudElementRegistry.addLast(HUD_LAYER_ID, WaypointHudLayer.INSTANCE);
         LevelExtractionEvents.END_EXTRACTION.register(WaypointRenderingHelper::extractWaypointBoxes);
         LevelRenderEvents.COLLECT_SUBMITS.register(WaypointRenderingHelper::renderWaypointBoxes);
     }
 
-    private static void renderWaypointMarkers(GuiGraphicsExtractor guiGraphicsExtractor, DeltaTracker deltaTracker) {
+    private enum WaypointHudLayer implements HudElement {
+        INSTANCE;
+        private float partialTicks;
+
+        @Override
+        public void update(DeltaTracker deltaTracker) {
+            partialTicks = deltaTracker.getGameTimeDeltaPartialTick(true);
+        }
+
+        @Override
+        public void extractRenderState(GuiGraphicsExtractor graphics) {
+            renderWaypointMarkers(graphics, partialTicks);
+        }
+    }
+
+    private static void renderWaypointMarkers(GuiGraphicsExtractor guiGraphicsExtractor, float partialTicks) {
         String worldIdentifier = SimpleWaypointsImpl.INSTANCE.getWorldIdentifier(Minecraft.getInstance());
         if (worldIdentifier == null) {
             return;
@@ -79,7 +95,6 @@ public final class WaypointRenderingHelper {
         if (cameraEntity == null) {
             return;
         }
-        float partialTicks = deltaTracker.getGameTimeDeltaPartialTick(true);
         double verticalFovRad = Math.toRadians(gameRenderer.mainCamera().calculateFov(partialTicks));
         Window window = minecraft.getWindow();
         double aspectRatio = (double) window.getGuiScaledWidth() / window.getGuiScaledHeight();
@@ -212,7 +227,7 @@ public final class WaypointRenderingHelper {
         context.levelState().setData(WAYPOINT_LIST_KEY, waypointStates);
     }
 
-    private static void renderWaypointBoxes(LevelRenderContext context) {
+    private static void renderWaypointBoxes(LevelSubmitContext context) {
         List<WaypointState> waypoints = context.levelState().getData(WAYPOINT_LIST_KEY);
         if (waypoints == null) {
             return;
@@ -267,14 +282,14 @@ public final class WaypointRenderingHelper {
         }
     }
 
-    private static void submitSeeThrough(LevelRenderContext context, TranslucentSubmit submit) {
+    private static void submitSeeThrough(LevelSubmitContext context, TranslucentSubmit submit) {
         // should always be true, but this is safer
         if (context.submitNodeCollector().order(0) instanceof SubmitNodeCollection submitNodeCollection) {
             submitNodeCollection.seeThrough.submit(submit);
         }
     }
 
-    private static void submitAfterTerrain(LevelRenderContext context, SubmitNode submit) {
+    private static void submitAfterTerrain(LevelSubmitContext context, SubmitNode submit) {
         // should always be true, but this is safer
         if (context.submitNodeCollector().order(0) instanceof SubmitNodeCollection submitNodeCollection) {
             submitNodeCollection.afterTerrain.submit(submit);

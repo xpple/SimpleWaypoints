@@ -32,7 +32,7 @@ import static dev.xpple.clientarguments.arguments.CBlockPosArgument.*;
 import static dev.xpple.clientarguments.arguments.CDimensionArgument.*;
 import static dev.xpple.clientarguments.arguments.CHexColorArgument.*;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.*;
-import static net.minecraft.commands.SharedSuggestionProvider.*;
+import static net.minecraft.commands.suggestions.SuggestionContext.*;
 
 public final class WaypointCommand {
     private WaypointCommand() {
